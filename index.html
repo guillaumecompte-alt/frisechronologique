@@ -454,15 +454,19 @@ function pathPeriod(p,scale,top,height){
 }
 // Mise en page verticale calculée à chaque rendu : la bande se place sous les étiquettes du haut,
 // et la hauteur totale s'adapte aux dates et aux étiquettes du bas.
-const W=1400,BAND_H=80,HEADER_Y=46,LANE_GAP=12,LABEL_H=42;
+const W=1400,BAND_H=80,HEADER_Y=50,LANE_GAP=12;
+// Tailles de police de la frise (agrandies pour la lisibilité en classe et à l'impression).
+const EV_FS=15,EV_DATE_FS=14,TICK_FS=13,TICK_LANE=27;
+// Cadre d'événement : 1re ligne de nom à +19, date 21 px sous la dernière ligne, 10 px de marge en bas.
+const LABEL_H=50;
 let layout={top:178,bh:BAND_H,H:420};
 // Mesure réelle du texte (même police que la frise), pour que le cadre s'adapte à son contenu.
 const measureCtx=document.createElement("canvas").getContext("2d");
 function textWidth(str,size,weight,family){measureCtx.font=weight+" "+size+"px "+(family||"Inter, Arial, sans-serif");return measureCtx.measureText(String(str)).width}
-const LABEL_TEXT_MAX=240,TITLE_LINE_H=15,IMAGE_BLOCK_H=67;
+const LABEL_TEXT_MAX=270,TITLE_LINE_H=19,IMAGE_BLOCK_H=67;
 // Découpe le nom d'un événement en lignes : retours à la ligne saisis, puis retour automatique
 // au-delà de LABEL_TEXT_MAX ; un mot plus long que la largeur maximale est coupé avec un tiret.
-function wrapTitle(title){return wrapText(title,function(t){return textWidth(t,12,750)<=LABEL_TEXT_MAX})}
+function wrapTitle(title){return wrapText(title,function(t){return textWidth(t,EV_FS,750)<=LABEL_TEXT_MAX})}
 // Découpe générique : « fits » dit si une ligne tient dans la largeur voulue.
 function wrapText(title,fits){
  const lines=[];
@@ -512,12 +516,13 @@ function renderSvg(){
   const d=Number(e.date);if(!Number.isFinite(d)||d<lo||d>hi)return;
   // Sur la fiche « dates sur la frise », le cadre ne trahit pas la longueur du nom : deux lignes vides de taille fixe.
   const blank=worksheetMode&&worksheetDates;
-  const lines=blank?["",""]:wrapTitle(e.title),dateText=fmtEventDate(e);
-  const textW=Math.max(textWidth(dateText,12,700),Math.max.apply(null,lines.map(function(l){return textWidth(l,12,750)})));
-  const it={kind:"event",e:e,lines:lines,dateText:dateText,x:scale.map(eventPosition(e)),w:Math.ceil(Math.max(blank?200:106,textW+26)),h:LABEL_H+(lines.length-1)*TITLE_LINE_H+(e.image?IMAGE_BLOCK_H:0),offset:Number(e.labelOffsetY)||0};
+  // Fiche élève : trois lignes de hauteur pour écrire à la main.
+  const lines=blank?["","",""]:wrapTitle(e.title),dateText=fmtEventDate(e);
+  const textW=Math.max(textWidth(dateText,EV_DATE_FS,700),Math.max.apply(null,lines.map(function(l){return textWidth(l,EV_FS,750)})));
+  const it={kind:"event",e:e,lines:lines,dateText:dateText,x:scale.map(eventPosition(e)),w:Math.ceil(Math.max(blank?290:120,textW+28)),h:LABEL_H+(lines.length-1)*TITLE_LINE_H+(e.image?IMAGE_BLOCK_H:0),offset:Number(e.labelOffsetY)||0};
   (e.position==="bottom"?bottomItems:topItems).push(it);
  });
- if(showBirth)(birthBottom?bottomItems:topItems).push({kind:"birth",x:birthX,w:192,h:42,offset:Number(state.timeline.birthLabelOffsetY)||0});
+ if(showBirth)(birthBottom?bottomItems:topItems).push({kind:"birth",x:birthX,w:220,h:50,offset:Number(state.timeline.birthLabelOffsetY)||0});
  const byX=function(a,b){return a.x-b.x};topItems.sort(byX);bottomItems.sort(byX);
  const topLanes=placeInLanes(topItems),bottomLanes=placeInLanes(bottomItems);
 
@@ -547,12 +552,12 @@ function renderSvg(){
  const ticks=Array.from(byPos.values()).sort(function(a,b){return scale.map(a.y)-scale.map(b.y)});
  const tickLanes=[];
  ticks.forEach(function(t){
-  t.x=scale.map(t.y);t.w=Math.max(48,t.label.length*5.8+10);
+  t.x=scale.map(t.y);t.w=Math.max(48,textWidth(t.label,TICK_FS,700)+10);
   let lane=0;
   while(tickLanes[lane]&&tickLanes[lane].some(function(q){return Math.abs(q.x-t.x)<(q.w+t.w)/2+7}))lane++;
   (tickLanes[lane]=tickLanes[lane]||[]).push(t);t.lane=lane;
  });
- const ticksBottom=top+bh+29+Math.max(0,tickLanes.length-1)*23+8;
+ const ticksBottom=top+bh+32+Math.max(0,tickLanes.length-1)*TICK_LANE+8;
 
  // 3. Rangées du bas, sous les dates.
  let yb=ticksBottom+16,maxBottom=ticksBottom;
@@ -572,8 +577,8 @@ function renderSvg(){
  });
  out.push('</defs>');
  out.push('<rect x="0" y="0" width="'+W+'" height="'+H+'" rx="16" fill="#ffffff"/>');
- out.push(text(W/2,18,state.timeline.title,'text-anchor="middle" font-size="15" font-weight="800" fill="#243248"'));
- out.push(text(68,34,"REPÈRES CHRONOLOGIQUES",'font-size="11" font-weight="800" fill="#818998" letter-spacing="2"'));
+ out.push(text(W/2,22,state.timeline.title,'text-anchor="middle" font-size="19" font-weight="800" fill="#243248"'));
+ out.push(text(68,40,"REPÈRES CHRONOLOGIQUES",'font-size="12" font-weight="800" fill="#818998" letter-spacing="2"'));
 
  // Bande de fond, terminée par une pointe quand aucune période n'atteint la fin.
  const endPeriod=state.periods.find(function(p){return periodStartPos(p)<hi&&periodEndPos(p)>=hi});
@@ -590,17 +595,18 @@ function renderSvg(){
   if(worksheetMode||available<=10)return;
   const sideMargin=Math.min(8,Math.max(3,available*0.12));
   const usableWidth=Math.max(1,available-sideMargin*2-(finalPeriod?3:0));
-  const lines=[];let lineText="";
-  String(p.name||"").toUpperCase().split(/\s+/).forEach(function(word){
-   if(!lineText)lineText=word;
-   else if((lineText+" "+word).length<=Math.max(1,Math.floor(usableWidth/3.2)))lineText+=" "+word;
-   else{lines.push(lineText);lineText=word}
-  });
-  if(lineText)lines.push(lineText);
-  const longest=Math.max.apply(null,lines.map(function(l){return l.length}))||1;
-  const fs=Math.max(2.2,Math.min(11,usableWidth/(longest*0.68)));
+  // Plus grande taille (15 px au plus) pour laquelle le nom tient dans la bande, mots entiers.
+  const words=String(p.name||"").toUpperCase().split(/\s+/).filter(Boolean);
+  let fs=15,lines=[];
+  for(;fs>=3;fs-=.5){
+   const fits=function(t){return textWidth(t,fs,850)<=usableWidth};
+   lines=[];let cur="",ok=true;
+   words.forEach(function(w){const t=cur?cur+" "+w:w;if(fits(t))cur=t;else{if(cur)lines.push(cur);cur=w;if(!fits(w))ok=false}});
+   if(cur)lines.push(cur);
+   if(ok&&lines.length*(fs+2)<=bh-8)break;
+  }
   const shown=lines.length>6?lines.slice(0,5).concat(["…"]):lines;
-  const lineHeight=Math.min(13,fs+2),startY=mid-((shown.length-1)*lineHeight)/2+fs*.35;
+  const lineHeight=fs+2,startY=mid-((shown.length-1)*lineHeight)/2+fs*.35;
   shown.forEach(function(l,i){out.push(text(px,startY+i*lineHeight,l,'text-anchor="middle" font-size="'+fs.toFixed(1)+'" font-weight="850" fill="#243248"'))});
  });
 
@@ -621,9 +627,9 @@ function renderSvg(){
   }
   if(cx2-cx1>8&&!worksheetMode){
    const cmid=(cx1+cx2)/2,label=(c.name||"Temps condensé").trim();
-   const fs=(cx2-cx1)<100?9:(cx2-cx1)<160?10:13;
+   const fs=Math.max(8,Math.min(15,(cx2-cx1-10)*10/Math.max(1,textWidth(label.toUpperCase(),10,850))));
    if(label)out.push(text(cmid,mid+4,label.toUpperCase(),'text-anchor="middle" font-size="'+fs+'" font-weight="850" fill="#243248" pointer-events="none"'));
-   if(cx2-cx1>85)out.push(text(cmid,mid+20,"··· durée condensée",'text-anchor="middle" font-size="9" fill="#4f5b70" pointer-events="none"'));
+   if(cx2-cx1>85)out.push(text(cmid,mid+20,"··· durée condensée",'text-anchor="middle" font-size="11" fill="#4f5b70" pointer-events="none"'));
   }
  });
 
@@ -631,14 +637,14 @@ function renderSvg(){
  // dans l'aperçu pour pouvoir les réactiver, mais disparaissent des exports.
  const hiddenTicks=state.timeline.hiddenDateTicks||[],tickTexts=[];
  ticks.forEach(function(t){
-  const y=top+bh+29+t.lane*23,hidden=hiddenTicks.includes(t.key);
+  const y=top+bh+32+t.lane*TICK_LANE,hidden=hiddenTicks.includes(t.key);
   if(hidden&&worksheetMode)return;
   const anchor=t.x<t.w/2+8?"start":t.x>W-t.w/2-8?"end":"middle";
   const tx=anchor==="start"?Math.max(8,t.x):anchor==="end"?Math.min(W-8,t.x):t.x;
   const ghost=hidden?' opacity=".3" data-ghost="true"':'';
   out.push(line(t.x,top+bh,t.x,top+bh+15,'stroke="#7b8494" stroke-width="1.2"'+ghost));
   out.push(line(t.x,top+bh+15,t.x,y-12,'stroke="#a0a7b2" stroke-width="1"'+ghost));
-  tickTexts.push('<text x="'+tx+'" y="'+y+'" text-anchor="'+anchor+'" font-size="10" font-weight="700" fill="#4f5b70" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke" data-date-tick="'+escapeHtml(t.key)+'" style="cursor:pointer"'+(hidden?ghost+' text-decoration="line-through"':'')+'><title>'+(hidden?"Cliquer pour réafficher":"Cliquer pour masquer")+'</title>'+escapeHtml(t.label)+'</text>');
+  tickTexts.push('<text x="'+tx+'" y="'+y+'" text-anchor="'+anchor+'" font-size="'+TICK_FS+'" font-weight="700" fill="#4f5b70" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke" data-date-tick="'+escapeHtml(t.key)+'" style="cursor:pointer"'+(hidden?ghost+' text-decoration="line-through"':'')+'><title>'+(hidden?"Cliquer pour réafficher":"Cliquer pour masquer")+'</title>'+escapeHtml(t.label)+'</text>');
  });
 
  // Traits de rappel d'abord, puis les étiquettes par-dessus.
@@ -653,11 +659,11 @@ function renderSvg(){
  labelItems.forEach(function(it){
   const y=it.y;
   if(it.kind==="birth"){
-   const bx=it.bx,cx=bx+96;
-   out.push('<rect x="'+bx+'" y="'+y+'" width="192" height="42" rx="7" fill="#fff5f3" stroke="#ffd0ca" data-birth-label="true" style="cursor:grab"/>');
+   const bx=it.bx,cx=bx+110;
+   out.push('<rect x="'+bx+'" y="'+y+'" width="220" height="50" rx="7" fill="#fff5f3" stroke="#ffd0ca" data-birth-label="true" style="cursor:grab"/>');
    if(!worksheetMode){
-    out.push(text(cx,y+16,"NAISSANCE DE JÉSUS",'text-anchor="middle" font-size="13" font-weight="900" fill="#ef4036" data-birth-label="true" style="cursor:grab"'));
-    out.push(text(cx,y+32,"passage av. / ap. J.-C.",'text-anchor="middle" font-size="11" font-weight="700" fill="#a65a55" data-birth-label="true" style="cursor:grab"'));
+    out.push(text(cx,y+20,"NAISSANCE DE JÉSUS",'text-anchor="middle" font-size="15" font-weight="900" fill="#ef4036" data-birth-label="true" style="cursor:grab"'));
+    out.push(text(cx,y+39,"passage av. / ap. J.-C.",'text-anchor="middle" font-size="13" font-weight="700" fill="#a65a55" data-birth-label="true" style="cursor:grab"'));
    }
    return;
   }
@@ -669,14 +675,14 @@ function renderSvg(){
    out.push('<path d="'+imageCorners(ix,iy,iw,ih)+'" fill="#fff" pointer-events="none"/>');
   }
   if(!worksheetMode){
-   const ty=y+(e.image?IMAGE_BLOCK_H:0)+16,cx=bx+it.w/2;
-   out.push('<text x="'+cx+'" y="'+ty+'" text-anchor="middle" font-size="12" font-weight="750" fill="'+color+'">'+it.lines.map(function(l,i){return '<tspan x="'+cx+'" dy="'+(i?TITLE_LINE_H:0)+'">'+escapeHtml(l)+'</tspan>'}).join("")+'</text>');
-   out.push(text(cx,ty+(it.lines.length-1)*TITLE_LINE_H+18,it.dateText,'text-anchor="middle" font-size="12" font-weight="700" fill="'+color+'"'));
+   const ty=y+(e.image?IMAGE_BLOCK_H:0)+19,cx=bx+it.w/2;
+   out.push('<text x="'+cx+'" y="'+ty+'" text-anchor="middle" font-size="'+EV_FS+'" font-weight="750" fill="'+color+'">'+it.lines.map(function(l,i){return '<tspan x="'+cx+'" dy="'+(i?TITLE_LINE_H:0)+'">'+escapeHtml(l)+'</tspan>'}).join("")+'</text>');
+   out.push(text(cx,ty+(it.lines.length-1)*TITLE_LINE_H+21,it.dateText,'text-anchor="middle" font-size="'+EV_DATE_FS+'" font-weight="700" fill="'+color+'"'));
   }else if(worksheetDates){
    // La date d'abord, puis la ligne pointillée sur laquelle l'élève écrit le nom de l'événement.
-   const top0=y+(e.image?IMAGE_BLOCK_H:0),cx=bx+it.w/2,lineY=y+it.h-9;
-   out.push(text(cx,top0+16,it.dateText,'text-anchor="middle" font-size="12" font-weight="700" fill="#202d43"'));
-   out.push(line(bx+12,lineY,bx+it.w-12,lineY,'stroke="#c9ccd2" stroke-width="1" stroke-dasharray="3 3"'));
+   const top0=y+(e.image?IMAGE_BLOCK_H:0),cx=bx+it.w/2,bottom=y+it.h;
+   out.push(text(cx,top0+19,it.dateText,'text-anchor="middle" font-size="'+EV_DATE_FS+'" font-weight="800" fill="#202d43"'));
+   [bottom-38,bottom-12].forEach(function(lineY){out.push(line(bx+14,lineY,bx+it.w-14,lineY,'stroke="#b8bcc4" stroke-width="1" stroke-dasharray="3 3"'))});
   }
   out.push('<rect x="'+bx+'" y="'+y+'" width="'+it.w+'" height="'+it.h+'" rx="6" fill="transparent" data-event-label="'+id+'" style="cursor:grab;pointer-events:all"/>');
  });
@@ -693,7 +699,7 @@ function renderSvg(){
   const hidden=!!state.timeline[era.key],rx=era.anchor==="start"?era.x-8:era.x-112;
   if(hidden&&worksheetMode)return;
   out.push('<rect x="'+rx+'" y="'+(H-34)+'" width="120" height="26" fill="transparent" data-era="'+era.key+'" style="cursor:pointer;pointer-events:all"'+(hidden?' data-ghost="true"':'')+'><title>'+(hidden?"Cliquer pour réafficher":"Cliquer pour masquer")+'</title></rect>');
-  out.push('<text x="'+era.x+'" y="'+(H-18)+'" text-anchor="'+era.anchor+'" font-size="9" font-weight="800" fill="#9ba1ab" letter-spacing="1.2" pointer-events="none"'+(hidden?' opacity=".3" text-decoration="line-through" data-ghost="true"':'')+'>'+era.label+'</text>');
+  out.push('<text x="'+era.x+'" y="'+(H-18)+'" text-anchor="'+era.anchor+'" font-size="11" font-weight="800" fill="#9ba1ab" letter-spacing="1.2" pointer-events="none"'+(hidden?' opacity=".3" text-decoration="line-through" data-ghost="true"':'')+'>'+era.label+'</text>');
  });
 
  svg.setAttribute("viewBox","0 0 "+W+" "+H);svg.innerHTML=out.join("");
@@ -806,15 +812,16 @@ function exportBlankWorksheet(mode){
  // Les listes vides (aucune période, aucun événement) ne sont pas imprimées.
  const cols=lists.filter(function(l){return l.items.length}).map(function(l,i){return {title:"LISTE "+(i+1)+" — "+l.title,items:l.items}});
  // Chaque élément est découpé pour tenir dans sa colonne (retrait suspendu après le numéro).
- const COL_W=465,LINE_H=16,ITEM_GAP=6,FONT="Arial, sans-serif";
+ // Même police que celle réellement appliquée au SVG exporté (règle text{font-family:Inter,Arial}).
+ const COL_W=465,LINE_H=19,ITEM_GAP=8,FONT="Inter, Arial, sans-serif",LIST_FS=15;
  let listH=22;
  cols.forEach(function(col,idx){
   col.x=35+idx*COL_W;
   const maxW=(idx<cols.length-1?COL_W-24:W-35-col.x);
   let y=0;
   col.rows=col.items.map(function(item,j){
-   const prefix=(j+1)+". ",indent=textWidth(prefix,12,400,FONT);
-   const lines=wrapText(item,function(t){return textWidth(t,12,400,FONT)<=maxW-indent});
+   const prefix=(j+1)+". ",indent=textWidth(prefix,LIST_FS,400,FONT);
+   const lines=wrapText(item,function(t){return textWidth(t,LIST_FS,400,FONT)<=maxW-indent});
    const row={prefix:prefix,indent:indent,lines:lines,y:y};
    y+=lines.length*LINE_H+ITEM_GAP;return row;
   });
@@ -827,11 +834,11 @@ function exportBlankWorksheet(mode){
   let extra=!cols.length?"":'<rect x="0" y="'+y0+'" width="'+W+'" height="'+extraH+'" fill="#ffffff"/><line x1="35" y1="'+(y0+8)+'" x2="'+(W-35)+'" y2="'+(y0+8)+'" stroke="#e5e4de"/><text x="35" y="'+(y0+40)+'" font-family="Arial,sans-serif" font-size="18" font-weight="800" fill="#202d43">AIDE POUR COMPLÉTER LA FRISE</text>';
   cols.forEach(function(col){
    const x=col.x;
-   extra+='<text x="'+x+'" y="'+(y0+70)+'" font-family="Arial,sans-serif" font-size="13" font-weight="800" fill="#202d43">'+escapeHtml(col.title)+'</text>';
+   extra+='<text x="'+x+'" y="'+(y0+70)+'" font-family="Arial,sans-serif" font-size="15" font-weight="800" fill="#202d43">'+escapeHtml(col.title)+'</text>';
    col.rows.forEach(function(row){
     const y=y0+98+row.y;
-    extra+='<text x="'+x+'" y="'+y+'" font-family="Arial,sans-serif" font-size="12" fill="#202d43">'+escapeHtml(row.prefix.trim())+'</text>';
-    extra+='<text y="'+y+'" font-family="Arial,sans-serif" font-size="12" fill="#202d43">'+row.lines.map(function(l,i){return '<tspan x="'+(x+row.indent)+'" dy="'+(i?LINE_H:0)+'">'+escapeHtml(l)+'</tspan>'}).join("")+'</text>';
+    extra+='<text x="'+x+'" y="'+y+'" font-family="Arial,sans-serif" font-size="'+LIST_FS+'" fill="#202d43">'+escapeHtml(row.prefix.trim())+'</text>';
+    extra+='<text y="'+y+'" font-family="Arial,sans-serif" font-size="'+LIST_FS+'" fill="#202d43">'+row.lines.map(function(l,i){return '<tspan x="'+(x+row.indent)+'" dy="'+(i?LINE_H:0)+'">'+escapeHtml(l)+'</tspan>'}).join("")+'</text>';
    });
   });
   data=readSvg(extraH,extra);
